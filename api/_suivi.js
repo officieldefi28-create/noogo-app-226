@@ -9,6 +9,7 @@
 const CATEGORIES_DEPENSE = [
   "Transport / livraison",
   "Publicité / recharge",
+  "Publicité — influenceurs",
   "Salaire",
   "Remise sur packs",
   "Impôt / taxe",

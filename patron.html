@@ -80,12 +80,12 @@ main{padding:12px 14px 40px;max-width:640px;margin:0 auto}
     if (j.aValider) h += '<div class="alerte or">' + j.aValider + ' reçu(s) de caisse attendent la validation du responsable.</div>';
     (j.manques || []).forEach(function (m) { h += '<div class="alerte">Manque en caisse : ' + esc(m.vendeur) + ' le ' + dateFr(m.date) + ' : ' + F(-m.ecart) + '</div>'; });
     (j.alertes || []).forEach(function (a) { h += '<div class="alerte">Stock négatif : ' + esc(a.nom) + ' (' + a.theorique + ')</div>'; });
-    h += '<div class="grille" style="margin-top:10px"><div class="kpi gros"><small>Chiffre d\'affaires</small><b>' + F(b.ca) + '</b><small>' + b.quantite + ' pots vendus</small></div>' +
-      '<div class="kpi"><small>Résultat net</small><b class="' + (b.resultat >= 0 ? "pos" : "neg") + '">' + F(b.resultat) + '</b></div>' +
-      '<div class="kpi"><small>Marge brute</small><b>' + F(b.margeBrute) + '</b><small>' + b.margePct + ' %</small></div>' +
+    h += '<div class="grille" style="margin-top:10px"><div class="kpi gros"><small>Ventes</small><b>' + F(b.ca) + '</b><small>' + b.quantite + ' pots vendus</small></div>' +
+      '<div class="kpi"><small>Résultat (gagné ou perdu)</small><b class="' + (b.resultat >= 0 ? "pos" : "neg") + '">' + F(b.resultat) + '</b></div>' +
+      '<div class="kpi"><small>Gain sur les glaces</small><b>' + F(b.margeBrute) + '</b><small>' + b.margePct + ' %</small></div>' +
       '<div class="kpi"><small>Caisse actuelle</small><b>' + F(b.caisse) + '</b></div>' +
       (b.dette > 0 ? '<div class="kpi"><small>Emprunts à rendre</small><b class="neg">' + F(b.dette) + '</b></div>' : '') +
-      '<div class="kpi"><small>Dépenses (production incluse)</small><b>' + F(b.depensesTotales) + '</b></div></div>';
+      '<div class="kpi"><small>Charges (pub, loyer…)</small><b>' + F((b.charges || 0) + (b.chargesFixes || 0)) + '</b></div><div class="kpi"><small>Stock en glaces (pas perdu)</small><b class="pos">' + F(b.valeurStock) + '</b></div></div>';
     var MAr = (b.mouvementsArgent || []).slice().reverse(), NOMS = { apport: ["Apport d'argent", 1], emprunt: ["Emprunt reçu", 1], rembEmprunt: ["Remboursement d'emprunt", -1], remb: ["Apport repris", -1] };
     var lm = function (m) { var n = NOMS[m.type] || [m.type, 1]; return '<div class="rang"><span>' + esc(n[0]) + (m.description ? ' · ' + esc(m.description) : '') + '<small>' + dateFr(m.date) + '</small></span><b class="' + (n[1] > 0 ? 'pos' : 'neg') + '">' + (n[1] > 0 ? '+' : '−') + F(m.montant) + '</b></div>'; };
     var mE = MAr.filter(function (m) { return m.type === 'emprunt' || m.type === 'rembEmprunt'; }), mA = MAr.filter(function (m) { return m.type === 'apport' || m.type === 'remb'; });

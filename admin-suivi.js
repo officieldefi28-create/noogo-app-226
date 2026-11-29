@@ -199,11 +199,14 @@ function vResume(v) {
     return '<span class="delta ' + (p >= 0 ? "pos" : "neg") + '">' + (p >= 0 ? "▲ +" : "▼ ") + p + " % vs période d'avant</span>";
   };
   var h = selPeriode();
-  h += '<div class="kpis"><div class="kpi gros"><small>Chiffre d\'affaires · ' + esc(nomPeriode()) + '</small><b>' + fcfa(b.ca) + '</b><small>' + b.quantite + ' pièces vendues</small>' + (pr ? delta(b.ca, pr.ca) : "") + '</div>' +
-    kpi("Résultat net", signe(b.resultat), b.resultat >= 0 ? "pos" : "neg", b.chargesFixes ? "après charges fixes (" + fcfa(b.chargesFixes) + ")" : "ce que vous gagnez vraiment") +
+  var chV = (b.charges || 0) + (b.chargesFixes || 0);
+  h += '<div class="kpis"><div class="kpi gros"><small>Ventes · ' + esc(nomPeriode()) + '</small><b>' + fcfa(b.ca) + '</b><small>' + b.quantite + ' pièces vendues</small>' + (pr ? delta(b.ca, pr.ca) : "") + '</div>' +
+    kpi(b.resultat >= 0 ? "Résultat : GAGNÉ" : "Résultat : PERDU", signe(b.resultat), b.resultat >= 0 ? "pos" : "neg", "ventes − coût des glaces − charges") +
+    kpi("Stock en glaces", fcfa(b.valeurStock), "pos", "pas perdu : glaces au congélateur") +
+    kpi("À rendre (emprunts)", fcfa(b.dette || 0), (b.dette || 0) > 0 ? "neg" : "", (b.dette || 0) > 0 ? "argent à rembourser" : "rien à rendre") +
     kpi("Caisse actuelle", fcfa(b.caisse), "", b.ecart > 0 ? "manque à expliquer (voir Argent)" : "argent attendu en caisse") +
-    kpi("Dépenses", fcfa(b.depensesTotales), "", b.production ? "dont production " + fcfa(b.production) : "frais, publicité, salaires…") +
-    kpi("Marge brute", fcfa(b.margeBrute), b.margeBrute >= 0 ? "pos" : "neg", b.margePct + " % du CA") + '</div>';
+    kpi("Charges (pub, loyer…)", fcfa(chV), "", b.production ? "Production " + fcfa(b.production) + " → va en stock" : "frais, publicité, salaires…") +
+    kpi("Gain sur les glaces", fcfa(b.margeBrute), b.margeBrute >= 0 ? "pos" : "neg", b.margePct + " % des ventes") + '</div>';
 
   var pl = v.pipeline;
   if (pl && (pl.aRecuperer > 0 || ((pl.etapes["a-livrer"] || {}).n))) h += '<button class="menu-plus" type="button" data-s="vers" data-v="commandes"><span><b>📦 Commandes du site : ' + ((pl.etapes["a-livrer"] || {}).n || 0) + ' à livrer</b><small>' + fcfa(pl.aRecuperer) + ' encore à récupérer</small></span><span>›</span></button>';
@@ -1323,7 +1326,11 @@ function rapportPdf() {
   var dep = v.depenses.filter(function (d) { return dansPeriode(d.date) && !/^(Apport|Remboursement|Emprunt)/i.test(d.categorie || ""); }).sort(function (x, y) { return x.date < y.date ? -1 : 1; });
   var st = v.stock.filter(function (x) { return (x.theorique || x.vendu) && !x.inconnu && !/^Ancien produit/i.test(x.nom); });
   var h = '<h1>🍦 Noogó — Rapport de gestion</h1><p class="sub">' + X(nomPeriode()) + ' · édité le ' + dateFr(jourJ(0)) + '/' + jourJ(0).slice(0, 4) + '</p>';
-  h += '<div class="grid">' + kp("Chiffre d\'affaires", fcfa(b.ca)) + kp("Dépenses", fcfa(b.charges + b.production + (b.chargesFixes || 0)), "", (b.production ? "dont production : " + fcfa(b.production) : "") + (b.chargesFixes ? " · charges fixes : " + fcfa(b.chargesFixes) : "")) + kp("Résultat net", signe(b.resultat), b.resultat < 0 ? "#b3261e" : "#1b7a3a") + kp("Marge", fcfa(b.margeBrute) + " (" + b.margePct + " %)") + '</div>';
+  var chT = (b.charges || 0) + (b.chargesFixes || 0);
+  h += '<h2>1. Résultat de la période (ventes moins coûts)</h2>' + tab(["", ""], [["Ventes (chiffre d'affaires)", fcfa(b.ca)], ["− Coût des glaces vendues (" + b.quantite + " pots)", "− " + fcfa(b.cout)], ["= Marge sur les ventes (" + b.margePct + " %)", fcfa(b.margeBrute)], ["− Charges : publicité, loyer, courant, matériel, emballage…", "− " + fcfa(chT)]].concat(b.pertes ? [["− Pertes et produits offerts", "− " + fcfa(b.pertes)]] : [], [["= RÉSULTAT NET (gagné ou perdu)", signe(b.resultat)]]));
+  h += '<p style="font-size:12px;color:#555;margin:4px 0 0">Seul le coût des glaces <b>vendues</b> est compté. Les glaces fabriquées mais pas encore vendues restent en stock : ce n\'est pas une dépense perdue.</p>';
+  if (b.ca > 0) { var pubT = dep.filter(function (d) { return /publicit/i.test(d.categorie || ""); }).reduce(function (a, d) { return a + (Number(d.montant) || 0); }, 0); if (pubT > 0) h += '<p style="font-size:12px;color:#555;margin:2px 0 0">Dont publicité : ' + fcfa(pubT) + ' (' + Math.round(pubT / b.ca * 100) + ' % des ventes).</p>'; }
+  h += '<h2>2. Production et stock (pas une dépense)</h2>' + tab(["", ""], [["Argent investi pour fabriquer des glaces sur la période", fcfa(b.production)], ["Valeur du stock restant (au coût)", fcfa(b.valeurStock)]]);
   h += '<h2>Caisse et objectifs</h2>' + tab(["", ""], [["Caisse théorique", fcfa(b.caisse)]].concat([["Valeur du stock (au coût)", fcfa(b.valeurStock)], ["Pots vendus", b.quantite], ["Coût des produits vendus", fcfa(b.cout)]], b.pertes ? [["Pertes / offerts (au coût)", fcfa(b.pertes)]] : [], (b.apports || b.remboursements) ? [["Apports d'argent / remboursés", fcfa(b.apports) + " / " + fcfa(b.remboursements)]] : []).concat(mq.length ? [["Manques de caisse non réglés", fcfa(-mq.reduce(function (a, x) { return a + x.ecart; }, 0))]] : [], ob.jour > 0 ? [["Objectif du jour", fcfa(ob.caJour) + " / " + fcfa(ob.jour) + " (" + Math.round(ob.caJour / ob.jour * 100) + " %)"]] : [], ob.mois > 0 ? [["Objectif du mois", fcfa(ob.caMois) + " / " + fcfa(ob.mois) + " (" + Math.round(ob.caMois / ob.mois * 100) + " %)"]] : []));
   var TAp = totArgent(b), MAp = b.mouvementsArgent || [], ligP = function (m) { var TT = TYPES_ARGENT[m.type] || { titre: m.type, signe: 1 }; return [dateFr(m.date) + "/" + String(m.date).slice(0, 4), TT.titre, (m.description || "") + (m.horsCaisse ? " (argent personnel)" : ""), (TT.signe > 0 ? "+" : "−") + fcfa(m.montant)]; };
   h += '<h2>Argent : caisse, apports, emprunts</h2>' + tab(["", ""], [["Argent en caisse", fcfa(b.caisse)], ["Apports reçus (argent à vous, pas une dette)", fcfa(TAp.apport - TAp.remb)], ["Emprunts à rendre", fcfa(b.dette)], ["Déjà rendu", fcfa(TAp.rembEmprunt)]].concat(b.ecart > 0 ? [["⚠️ À expliquer : manque en caisse", fcfa(b.ecart)]] : []));

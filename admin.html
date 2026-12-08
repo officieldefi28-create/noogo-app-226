@@ -303,6 +303,7 @@
         <h2>Catalogue</h2>
         <span style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-or" type="button" data-act="art-nouveau">+ Article</button><button class="btn btn-brun" type="button" data-act="art-pack">+ Pack promo</button><button class="btn btn-vert" type="button" data-act="packs-noogo">Mettre mes 16 packs</button></span>
       </div>
+      <div class="carte" style="margin:0 0 8px"><b>🍱 Kit Noogó (repas + glace)</b><p class="astuce" style="margin:4px 0 8px">Ajoute le Kit à 3 000 F et deux suppléments (frites, aloco à 500 F). Les glaces en supplément sont déjà dans la catégorie Crèmes. Tout est modifiable ensuite (prix, photo, Actif).</p><span style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-or" type="button" data-act="kit-noogo">Ajouter le Kit Noogó</button></span></div>
       <div class="carte" style="margin:0 0 8px"><b>🆕 Nouveaux pots et étiquettes</b><p class="astuce" style="margin:4px 0 8px">Un seul bouton : toutes les saveurs du site (Baobab, Vanille, Banane, Chocolat, Fraise) passent aux nouvelles étiquettes. Les grands pots sont cachés pour l'instant, pas supprimés. Vous pouvez revenir en arrière.</p><span style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-or" type="button" data-act="gamme-nouvelle">Passer aux nouveaux pots</button><button class="btn btn-clair" type="button" data-act="gamme-ancienne">Revenir à l'ancienne gamme</button></span></div>
       <div class="msg msg-info" style="margin:0 0 6px">Modifiez vos prix, photos et disponibilités. Rien n'est visible sur le site tant que vous n'avez pas appuyé sur <b>Enregistrer le catalogue</b>.</div>
       <div id="msg-cat"></div>
@@ -435,7 +436,7 @@
 /* ---------- Constantes ---------- */
 var CLE_JETON = "noogo_jeton_admin";
 var PAR_PAGE = 15;
-var CATS = [["cremes","Crèmes glacées"],["popcorn","Popcorn"],["pain","Pain anglais"],["esquimau","Esquimaux"],["gros","Gros formats et fêtes"]];
+var CATS = [["cremes","Crèmes glacées"],["popcorn","Popcorn"],["pain","Pain anglais"],["esquimau","Esquimaux"],["gros","Gros formats et fêtes"],["kit","Kit repas et suppléments"]];
 var TYPES_PART = [["particulier","Particulier"],["personnel","Personnel"],["ecole","École"],["entreprise","Entreprise"]];
 var JOURS_COURTS = ["Dim","Lun","Mar","Mer","Jeu","Ven","Sam"];
 var JOURS_LONGS = ["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
@@ -535,6 +536,23 @@ function gammeAncienne(){
   S.produits.forEach(function(p){ var a = avant[p.id]; if (!a) return; p.img = a.img; p.info = a.info; if (a.actif === undefined) delete p.actif; else p.actif = a.actif; });
   rendreCatalogue(); majSauvegarde(); sauverCatalogue();
   toast("Ancienne gamme remise.", "ok");
+}
+function kitNoogo(){
+  if (!S.produits) return;
+  var L = [
+    ["kit-noogo", "Kit Noogó", 3000, "5 brochettes + aloco + frites + crème glacée vanille + gâteau", "kit-noogo.jpg", true],
+    ["supp-frites", "Frites en plus", 500, "Portion de frites en supplément", "supp-frites.jpg", true],
+    ["supp-aloco", "Aloco en plus", 500, "Portion d'aloco en supplément", "supp-aloco.jpg", true]
+  ], ajoutes = [];
+  L.forEach(function(x){
+    if (S.produits.some(function(p){ return p.id === x[0]; })) return;
+    var o = { id: x[0], cat: "kit", type: "produit", nom: x[1], info: x[3], prix: x[2], img: x[4], actif: true };
+    if (x[5]) o.surCommande = true;
+    S.produits.push(o); ajoutes.push(x[1]);
+  });
+  if (!ajoutes.length) return toast("Le Kit et ses suppléments existent déjà.", "ok");
+  rendreCatalogue(); majSauvegarde(); sauverCatalogue();
+  toast("Ajoutés : " + ajoutes.join(", ") + ". Les glaces en supplément sont déjà dans les crèmes.", "ok");
 }
 function packsConseilles(){
   if (!S.produits) return;
@@ -889,7 +907,7 @@ function rendreCatalogue(){
   var nbDispo = S.produits.filter(function(p){ return p.type !== "pack" && p.actif !== false && statutAdmin(p) !== "rupture"; }).length;
   var html = tuile("vitrine", "⭐", "Vitrine de l'accueil", nbVit + " pack" + (nbVit > 1 ? "s" : "") + " mis en avant", panneauVitrine()) +
     tuile("dispo", "✅", "Disponible aujourd'hui", nbDispo + " produit" + (nbDispo > 1 ? "s" : "") + " en stock", panneauDispo());
-  var ICONES = { cremes: "🍨", popcorn: "🍿", pain: "🥖", esquimau: "🍦", gros: "🎉" };
+  var ICONES = { cremes: "🍨", popcorn: "🍿", pain: "🥖", esquimau: "🍦", gros: "🎉", kit: "🍱" };
   CATS.forEach(function(cat){
     var items = S.produits.filter(function(p){ return p.cat === cat[0]; });
     if (!items.length) return;
@@ -1588,6 +1606,7 @@ document.addEventListener("click", function(ev){
       S.produits.forEach(function(q){ if (q.type === "pack" || q.actif === false) return; if (t.getAttribute("data-v") === "1") { if (statutAdmin(q) === "rupture") appliquerStatut(q, "aujourdhui", ""); } else appliquerStatut(q, "rupture", ""); });
       rendreCatalogue(); majSauvegarde(); return sauverCatalogue();
     case "packs-conseilles": return packsConseilles();
+    case "kit-noogo": return kitNoogo();
     case "gamme-nouvelle": return gammeNouvelle();
     case "gamme-ancienne": return gammeAncienne();
     case "vit-ajouter": case "vit-retirer": case "vit-haut": case "vit-bas": case "vit-vider": {

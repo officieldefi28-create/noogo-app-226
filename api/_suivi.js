@@ -23,6 +23,9 @@ const CATEGORIES_DEPENSE = [
   "Emprunt reçu (+, à rembourser)",
   "Remboursement d'emprunt (−)"
 ];
+// Recettes : un produit assemblé consomme d'autres produits du stock (ex. le Kit Noogó = 1 pot de vanille).
+// Le pot est retiré du stock de vanille (sans compter comme une vente ni une perte) et son coût s'ajoute au coût du kit.
+const RECETTES_DEFAUT = { "kit-noogo": [{ id: "vanille-p", qte: 1 }] };
 const TYPES_PERTE = { gate: "Gâté", offert: "Offert", degustation: "Dégustation" };
 const POINTS_VENTE_DEFAUT = ["La Jeunesse", "Aube Nouvelle", "Local"];
 const CANAL_SITE = "En ligne";
@@ -99,6 +102,7 @@ function calculer(donnees) {
   const pousse = (id, e) => { (ev[id] = ev[id] || []).push(e); if (!parId[id]) parId[id] = { id, nom: joli(id), prix: 0, actif: false, interne: true, inconnu: true }; };
 
   // Heure à laquelle chaque comptage a été enregistré (anciens comptages sans heure : on suppose 18 h ce jour-là)
+  const recettes = { ...RECETTES_DEFAUT, ...(config.recettes || {}) }, sources = new Set(), valTransfert = {};
   const heureComptage = {};
   for (const c of donnees.comptages || []) heureComptage[c.produitId + "|" + jour(c.date)] = heureEnregistree(c, jour(c.date) + "T18:00:00.000Z");
   for (const l of donnees.lots || []) {
@@ -109,7 +113,12 @@ function calculer(donnees) {
       // Une production notée APRÈS le comptage du soir (même jour) compte pour la suite : elle ne doit jamais gonfler les ventes
       const hC = heureComptage[x.produitId + "|" + jour(l.date)];
       const apres = !l.depart && (l.moment === "apres" ? true : l.moment === "avant" ? false : !!(hC && hLot && hLot > hC));
-      pousse(x.produitId, { date: jour(l.date), rang: apres ? 4 : 0, type: "lot", qte: nombre(x.qte), coutU, ref: l.id });
+      const rec = recettes[x.produitId];
+      pousse(x.produitId, { date: jour(l.date), rang: apres ? 4 : 0, type: "lot", qte: nombre(x.qte), coutU, ref: l.id, cle: rec ? l.id + "|" + x.produitId : "" });
+      for (const ing of rec || []) if (ing && ing.id && nombre(ing.qte) > 0) {
+        sources.add(ing.id);
+        pousse(ing.id, { date: jour(l.date), rang: apres ? 4 : 0, type: "transfert", qte: nombre(ing.qte) * nombre(x.qte), cle: l.id + "|" + x.produitId, ref: l.id });
+      }
     }
   }
   const remisesSite = [];   // remise des packs vendus sur le site : comptée automatiquement comme dépense
@@ -163,13 +172,14 @@ function calculer(donnees) {
   // 2) on rejoue
   const ventes = [], ventesAttente = [], pertes = [], ajustements = [], lots = [], histo = {};
   const stock = {};
-  for (const id of Object.keys(ev)) {
+  for (const id of Object.keys(ev).sort((a, b) => (sources.has(b) ? 1 : 0) - (sources.has(a) ? 1 : 0))) {
     const liste = ev[id].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.rang - b.rang));
     let courant = 0, qteLots = 0, coutLots = 0, vendu = 0, perdu = 0, dernier = null;
     histo[id] = [];
     const coutMoyen = () => (qteLots > 0 ? coutLots / qteLots : nombre(couts[id]));
     for (const e of liste) {
-      if (e.type === "lot") { courant += e.qte; qteLots += e.qte; coutLots += e.qte * e.coutU; }
+      if (e.type === "lot") { courant += e.qte; qteLots += e.qte; coutLots += e.qte * (e.coutU + (e.cle && e.qte > 0 ? (valTransfert[e.cle] || 0) / e.qte : 0)); }
+      else if (e.type === "transfert") { valTransfert[e.cle] = (valTransfert[e.cle] || 0) + e.qte * coutMoyen(); courant -= e.qte; }
       else if (e.type === "vente") {
         courant -= e.qte; vendu += e.qte;
         (e.attente ? ventesAttente : ventes).push({ date: e.date, produitId: id, nom: nomDe(id), qte: e.qte, montant: arrondi(e.montant), cout: arrondi(e.qte * coutMoyen()), canal: e.canal, source: e.source, ref: e.ref, vendeur: e.vendeur || "", vid: e.vid || "", paiement: e.paiement || "", recu: e.recu || "", supp: arrondi(e.supp || 0), du: e.du || null });

@@ -7,7 +7,7 @@ const defaut = require("../catalogue.json");
 const { majPhotos, chargerCatalogue } = require("./_catalogue");
 const { fusionner: fusionnerSite, valider: validerSite } = require("./_site");
 
-const CATS = ["cremes", "popcorn", "pain", "esquimau", "gros"];
+const CATS = ["cremes", "popcorn", "pain", "esquimau", "gros", "kit"];
 const txt = (s, max) => String(s == null ? "" : s).replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, max);
 const sansHash = (p) => { const { motDePasseHache, ...reste } = p; return reste; };
 
